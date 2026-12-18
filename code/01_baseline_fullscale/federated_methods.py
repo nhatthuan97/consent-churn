@@ -187,9 +187,11 @@ if __name__ == "__main__":
     import json
     from experiment_setup import results_path
 
-    out = {}
+    out, composition = {}, {}
     for alpha in (10.0, 0.5, 0.1):
         silos = partition(ytr, 3, alpha, 0)
+        composition[str(alpha)] = [dict(n=int(len(s)), pos=int(ytr[s].sum()))
+                                   for s in silos]
         print(f"\nalpha={alpha}")
         out[str(alpha)] = {}
         for meth in METHODS:
@@ -198,8 +200,41 @@ if __name__ == "__main__":
             out[str(alpha)][meth] = auroc
             print(f"  {meth:<10s} AUROC={auroc:.4f}")
 
+    # Reference anchors on the same (seed-0) partition: the averageable ceilings
+    # (one silo holding all training data) and the local-only floor (each
+    # alpha=0.5 silo trained alone). The MLP config is the one the churn grid uses.
+    whole = [np.arange(len(ytr))]
+    ceil_lr = float(roc_auc_score(yte, federated_train(
+        Xtr, ytr, whole, Xte, method="fedavg", nf=nf, seed=0)))
+    ceil_mlp = float(roc_auc_score(yte, federated_train(
+        Xtr, ytr, whole, Xte, method="fedavg", nf=nf, seed=0,
+        model="mlp", hidden=64, lr=0.05)))
+    floor = [float(roc_auc_score(yte, federated_train(
+        Xtr, ytr, [s], Xte, method="fedavg", nf=nf, seed=0)))
+        for s in partition(ytr, 3, 0.5, 0)]
+    # Tree ceilings on the SAME 80/20 holdout, so the gap between the best
+    # centralized model and the best averageable model is measured under one
+    # protocol. (The multi-model benchmark in best_single_baseline.py is 5-fold
+    # CV over the whole cohort; mixing the two protocols in one comparison was
+    # a reviewer-visible inconsistency.) Trees ignore feature scaling, so the
+    # standardized matrices are fine.
+    from best_single_baseline import build_models
+    pos = ytr.mean()
+    zoo = build_models((1 - pos) / pos)
+    holdout_trees = {}
+    for name in ("RandomForest (balanced)", "XGBoost (scale_pos_weight)"):
+        m = zoo[name].fit(Xtr, ytr)
+        holdout_trees[name] = float(roc_auc_score(yte, m.predict_proba(Xte)[:, 1]))
+    anchors = dict(central_logreg=ceil_lr, central_mlp=ceil_mlp,
+                   local_floor_a0_5=floor, holdout_trees=holdout_trees)
+    print(f"\nceiling logreg={ceil_lr:.4f}  mlp={ceil_mlp:.4f}  "
+          f"floor(alpha=0.5) mean={np.mean(floor):.4f} min={min(floor):.4f}")
+    print("holdout trees: " + "  ".join(f"{k}={v:.4f}" for k, v in holdout_trees.items()))
+
     # Persist rather than only print: the aggregation-method figure used to carry
     # these numbers transcribed by hand, which silently goes stale.
     dest = results_path("federated_methods_results.json")
-    dest.write_text(json.dumps(dict(alphas=out, k=3, seed=0, rounds=40), indent=1))
+    dest.write_text(json.dumps(dict(alphas=out, k=3, seed=0, rounds=40,
+                                    anchors=anchors, composition=composition,
+                                    n_features=int(nf)), indent=1))
     print(f"\nwrote {dest}")

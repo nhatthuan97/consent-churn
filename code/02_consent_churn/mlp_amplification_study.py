@@ -42,7 +42,7 @@ from experiment_setup import load_split_standardize, partition, results_path
 # 30 seeds, not 5. The headline whole-silo vs count-matched contrast has a
 # paired sd of roughly 0.046; at n=5 that is ~2.5x the effect and the paired
 # test cannot resolve it (p~0.43). n=30 brings it to p~1e-4. The grid costs
-# about 8 minutes, so there is no reason to run underpowered.
+# about 9 minutes, so there is no reason to run underpowered.
 SEEDS = list(range(30))
 ROUNDS = 40
 RATES = [0.1, 0.3, 0.5, 0.7]

@@ -1,0 +1,17 @@
+\begin{tabular}{llrrrr}
+\toprule
+ & & \multicolumn{4}{c}{Consent-churn rate} \\
+\cmidrule(l){3-6}
+Regime & Client & \multicolumn{1}{c}{0.1} & \multicolumn{1}{c}{0.3} & \multicolumn{1}{c}{0.5} & \multicolumn{1}{c}{0.7} \\
+\midrule
+Transient (rejoin) & LogReg & $0.000$ (0.002) & $0.000$ (0.002) & $0.000$ (0.003) & $0.000$ (0.005) \\
+Transient (rejoin) & MLP & $0.000$ (0.002) & $0.000$ (0.002) & $-0.001$ (0.003) & $-0.004$ (0.004) \\
+\addlinespace
+Permanent, random & LogReg & $-0.001$ (0.002) & $-0.002$ (0.003) & $-0.004$ (0.004) & $-0.007$ (0.006) \\
+Permanent, random & MLP & $-0.001$ (0.003) & $-0.002$ (0.003) & $-0.004$ (0.003) & $-0.007$ (0.005) \\
+\addlinespace
+Permanent, biased & LogReg & $-0.004$ (0.006) & $-0.011$ (0.011) & $-0.015$ (0.015) & $-0.018$ (0.017) \\
+Permanent, biased & MLP & $-0.004$ (0.006) & $-0.010$ (0.009) & $-0.014$ (0.010) & $-0.018$ (0.010) \\
+\addlinespace
+\bottomrule
+\end{tabular}

@@ -16,8 +16,8 @@ abstract: >-
   same headcount drawn at random: a paired difference of -0.038 (95% CI -0.055
   to -0.021, p = 0.0001). The damage is carried by who leaves rather than how
   many leave. Rerunning the full grid with a higher-capacity MLP client
-  reproduces every delta within one standard deviation, so the cost structure is
-  model-independent.
+  reproduces every delta to within 0.005 AUROC under a per-seed paired test, so
+  the cost structure is model-independent.
 authors:
   - family-names: Nhan
     given-names: Thuan
@@ -33,5 +33,5 @@ keywords:
   - hospital readmission
   - data governance
 repository-code: "https://github.com/nhatthuan97/consent-churn"
-license: # TODO: add an SPDX id (e.g. MIT, Apache-2.0) once chosen
+license: MIT
 type: software

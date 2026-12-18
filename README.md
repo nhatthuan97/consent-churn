@@ -2,11 +2,11 @@
 
 Code and results for the paper **"Who Leaves Matters More Than How Many: The
 Utility Cost of Revocable Patient Consent in Cross-Silo Federated Learning"**
-(Nhan & Poudel, under review).
+(Nhan & Poudel, manuscript in preparation).
 
 ## Citing
 
-Under review; no venue named until a decision. Cite as:
+Not yet published; no venue is named until a decision. Cite as:
 
 ```bibtex
 @misc{nhan2026wholeaves,
@@ -14,7 +14,7 @@ Under review; no venue named until a decision. Cite as:
   title  = {Who Leaves Matters More Than How Many: The Utility Cost of
             Revocable Patient Consent in Cross-Silo Federated Learning},
   year   = {2026},
-  note   = {Manuscript under review},
+  note   = {Manuscript in preparation},
   howpublished = {\url{https://github.com/nhatthuan97/consent-churn}}
 }
 ```
@@ -22,6 +22,10 @@ Under review; no venue named until a decision. Cite as:
 `references.bib` holds the works this study builds on, each verified against the
 publisher of record rather than reconstructed from memory. `CITATION.cff` carries
 the same metadata in machine-readable form.
+
+Code and results are released under the MIT License (see `LICENSE`). The
+dataset is the UCI Diabetes 130-US hospitals cohort and is governed by the UCI
+repository's own terms; it is not redistributed here and downloads on first run.
 
 ## What this measures
 
@@ -34,7 +38,7 @@ regimes:
 
 | Regime (70% churn / max stress) | ΔAUROC (sd) |
 |---|---|
-| Transient (withdraw, later rejoin) | −0.000 (0.005) — free |
+| Transient (withdraw, later rejoin) | 0.000 (0.005) — free |
 | Permanent, random | −0.007 (0.006) |
 | Permanent, biased (positives leave first) | −0.018 (0.017) — ~2.5× |
 | Whole-silo exit, positive-heavy (α=0.1) | **−0.053** (0.045) |
@@ -53,25 +57,27 @@ tested per seed rather than read off two marginal means.
 |---|---|
 | Paired difference | **−0.038** (sd 0.046, n=30) |
 | 95% CI | [−0.055, −0.021] — excludes zero |
-| Paired t-test | t = −4.49, **p = 0.0001** |
-| Wilcoxon signed-rank | **p = 0.0001** |
+| Paired t-test | t = −4.49, **p = 1.1 × 10⁻⁴** |
+| Wilcoxon signed-rank | **p = 6.3 × 10⁻⁵** |
 | Seeds in the predicted direction | 23/30 |
 
 The effect also holds at milder skew (α=0.5: paired difference −0.008,
 p = 0.0075) and under the higher-capacity client (MLP, α=0.1: −0.031,
-p = 0.0002), so it is not an artifact of one skew level or one model class.
+p = 2.0 × 10⁻⁴), so it is not an artifact of one skew level or one model class.
 
 **Why 30 seeds.** The paired standard deviation here is roughly 0.046 — several
 times the effect itself. At the 5 seeds used in an earlier draft the same
 comparison gave p = 0.43 with only 3/5 seeds in the predicted direction: the
-result was real but untestable. The grid costs about eight minutes, so there is
+result was real but untestable. The grid costs about nine minutes, so there is
 no reason to run it underpowered. `paired_tests()` in
 `mlp_amplification_study.py` computes these statistics as part of the run.
 
 **Model independence.** Rerunning the entire grid with a higher-capacity MLP
-client on identical partitions and schedules reproduces every delta within one
-standard deviation of the logistic-regression result — 0 of 18 conditions
-exceed it. The cost structure is model-independent.
+client on identical partitions and schedules reproduces every delta: tested as
+a per-seed paired contrast, the MLP and logistic-regression deltas agree to
+within 0.005 AUROC in all 18 conditions (every 95% CI inside ±0.015; the
+largest difference is transient churn at 70%, where the MLP loses 0.004 more).
+The cost structure is model-independent.
 
 **A caveat worth stating.** At α=0.1 with K=3 the Dirichlet partition is
 genuinely extreme: in 8 of 30 seeds the positive-heavy silo holds more than 80%
@@ -79,7 +85,19 @@ of the training set, so its departure removes most of the data. This is a real
 property of severe skew rather than a bug, but it inflates variance, and it is
 why the paired test matters. Restricting to seeds where the exiting silo holds
 at most half the training data leaves the conclusion intact (n=21, paired
-difference −0.041, p = 0.0002).
+difference −0.041, p = 2.3 × 10⁻⁴).
+
+**What "who" means here.** Silos are formed by a Dirichlet partition over the
+*label*, so they differ in size and class balance, not in the feature
+distribution within a class. The positive-heavy silo carries on average 87% of
+all training positives; the count-matched control removes positives only at the
+global rate. The isolation test therefore shows that the composition of the
+departing group, not its size, drives the cost — and that composition is
+chiefly its class balance. A control matched on positive count as well as
+headcount, and naturally siloed data, are the next tests of the mechanism. Two
+further scope notes: records are encounters (the UCI release has no patient
+identifier), and every silo exit is modelled at round 0, i.e. the silo never
+contributes.
 
 ## Layout
 
@@ -95,18 +113,25 @@ code/
     baseline_full_scale_accuracy.ipynb     # exploratory sweeps
   02_consent_churn/
     churn.py                     # consent-churn schedules (3 regimes + control) + runner
-    consent_churn_study.ipynb    # executed: 3-regime study, 5 seeds, isolation test
-    mlp_amplification_study.py   # runner: full churn grid, logreg AND MLP clients
-    mlp_amplification.ipynb      # executed: model-capacity check results
+    consent_churn_study.ipynb    # original 5-seed study (superseded, kept as executed)
+    mlp_amplification_study.py   # runner: full 30-seed grid, logreg AND MLP, paired tests
+    mlp_amplification.ipynb      # executed: results of the 30-seed grid
 make_figs.py                     # rebuilds results/figures/ from the JSON
+make_tables.py                   # rebuilds results/tables/ (LaTeX tables + macros.tex)
 results/                         # EVERYTHING GENERATED, in one place
   best_single_baseline_results.json   # saved centralized ranking
-  mlp_amplification_results.json      # all 200 per-run metrics
+  federated_methods_results.json      # 5 aggregators, reference anchors
+                                      #   (ceilings, local floor), seed-0 silos
+  mlp_amplification_results.json      # all 1,200 per-run metrics
   figures/                       # result figures used in the paper
+  tables/                        # every number the paper and thesis quote
 ```
 
 Scripts write only into `results/`; nothing generated is stored beside the code
 that produced it, so a rerun refreshes every downstream artifact at once.
+The dissertation documents in the sibling `ProjectThesis` checkout read
+`results/figures/` and `results/tables/` directly from here, so this repository
+is the single copy of every result.
 
 
 ## Environment
@@ -117,6 +142,7 @@ were last verified against.
 ```bash
 python3 -m venv ~/venvs/ds
 ~/venvs/ds/bin/pip install -r requirements.txt
+~/venvs/ds/bin/python -m ipykernel install --user --name ds --display-name "Python (ds)"   # optional: notebook kernel
 ```
 
 **Python 3.14 note.** On Linux, Python 3.14 changed the default multiprocessing
@@ -132,14 +158,14 @@ The dataset auto-downloads to `code/data/` on first run. From
 
 ```bash
 ~/venvs/ds/bin/python best_single_baseline.py   # centralized benchmark
-~/venvs/ds/bin/python federated_methods.py      # 5 aggregators sanity sweep
+~/venvs/ds/bin/python federated_methods.py      # 5 aggregators + reference anchors
 ```
 
 From `code/02_consent_churn/`:
 
 ```bash
 ~/venvs/ds/bin/python churn.py                     # quick churn demo
-~/venvs/ds/bin/python mlp_amplification_study.py   # full 200-run grid
+~/venvs/ds/bin/python mlp_amplification_study.py   # full 1,200-run grid
 ```
 
 ### Cost to reproduce
@@ -150,34 +176,46 @@ Measured on 16 cores (the grid uses 10 workers):
 | Command | Wall clock |
 |---|---|
 | `best_single_baseline.py` | ~30 s |
-| `mlp_amplification_study.py` (all 200 runs) | **~80 s** |
-| `churn.py`, `federated_methods.py` | ~1-2 min each |
+| `mlp_amplification_study.py` (all 1,200 runs) | **~9 min** |
+| `federated_methods.py` | ~20 s |
+| `churn.py` | ~10 s |
 
 The dataset (~16 MB) downloads itself from the UCI repository the first time any
 entry point loads it, so a clean checkout needs no manual data step.
 
-### Verified reproduction (2026-09-18)
+### Verified reproduction (2026-10-02)
 
-Rerun end to end on Python 3.14.7 / NumPy 2.5.3 / pandas 3.0.5 / scikit-learn
+Rerun end to end from a fresh clone, with the dataset downloaded by the code, on Python 3.14.7 / NumPy 2.5.3 / pandas 3.0.5 / scikit-learn
 1.9.1 / XGBoost 3.4.1 / LightGBM 4.7.0:
 
 | Artifact | Result |
 |---|---|
-| `mlp_amplification_results.json` (200 runs) | **byte-identical** to the archived copy |
-| `federated_methods.py` | reproduces the flat method comparison and the SCAFFOLD collapse at alpha=0.1 (AUROC 0.6246) |
+| `mlp_amplification_results.json` (30 seeds, 1,200 runs) | **byte-identical** to the archived copy |
+| `federated_methods_results.json` | **byte-identical** to the archived copy (method table, SCAFFOLD collapse at alpha=0.1, AUROC 0.6246) |
+| downloaded `diabetes_raw.csv` | byte-identical to the copy the results were produced from |
 | `churn.py` | reproduces the regime ordering |
 | `best_single_baseline_results.json` | reproduces except **XGBoost AUROC 0.676882 -> 0.676166** (-7.2e-04) under XGBoost 3.4.1 |
+
+Update 2026-12-18: `federated_methods.py` now also records the two tree models'
+AUROC on the same 80/20 holdout as the federated anchors
+(`anchors.holdout_trees`), so the paper's tree-vs-averageable ceiling gap is
+measured under one protocol. The script was rerun and every pre-existing value
+in `federated_methods_results.json` is unchanged; only that key was added.
 
 The XGBoost drift is a library-version effect, an order of magnitude below that
 model's own CV standard deviation (+/-0.0064). It does not move the ranking, the
 selected model, or the tuned threshold, all of which reproduce exactly. The
 committed JSON is kept as the archived artifact rather than being overwritten.
 
-This was checked the way a reviewer would: clone the repository fresh, build a
-new virtualenv from `requirements.txt`, and run the grid. It downloaded the data
-itself and regenerated `mlp_amplification_results.json` byte-for-byte identical
-to the archived copy, on a software stack well ahead of the one the results were
-originally produced on.
+This was checked the way a reviewer would: clone the repository fresh, run every
+entry point in an environment matching `requirements.txt` exactly, and let the
+code fetch the data itself. The 30-seed grid regenerated
+`mlp_amplification_results.json` byte-for-byte identical to the archived copy,
+on a software stack well ahead of the one the results were originally produced
+on. (An earlier check on 2026-09-18, at 5 seeds, also built the virtualenv from
+scratch.)
 
 The executed notebooks carry their embedded results, so the studies and findings
-can be read without running anything.
+can be read without running anything. `consent_churn_study.ipynb` is the
+original 5-seed study and is kept as executed; the 30-seed numbers above come
+from `mlp_amplification_study.py`, whose results `mlp_amplification.ipynb` reads.

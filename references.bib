@@ -62,16 +62,17 @@
   eprint    = {1910.06378}, archivePrefix = {arXiv}
 }
 
-% NOTE: the draft cited this as "Towards understanding biased client selection
-% in federated learning", AISTATS 2022. The arXiv record (2010.01243) carries the
-% title below; the AISTATS 2022 version is the same line of work by the same
-% authors. Check which title the camera-ready uses before submitting.
+% VERIFIED 2026-12-18 against proceedings.mlr.press/v151: the AISTATS 2022
+% camera-ready is titled "Towards Understanding Biased Client Selection in
+% Federated Learning", PMLR 151:10351-10375. The arXiv preprint 2010.01243
+% ("Client Selection in Federated Learning: Convergence Analysis and
+% Power-of-Choice Selection Strategies") is the earlier version of the same work.
 @inproceedings{cho2022client,
   author    = {Cho, Yae Jee and Wang, Jianyu and Joshi, Gauri},
-  title     = {Client Selection in Federated Learning: Convergence Analysis and
-               Power-of-Choice Selection Strategies},
+  title     = {Towards Understanding Biased Client Selection in Federated Learning},
   booktitle = {Proc.\ 25th Int.\ Conf.\ Artificial Intelligence and Statistics
-               (AISTATS)}, series = {PMLR}, volume = {151}, year = {2022},
+               (AISTATS)}, series = {PMLR}, volume = {151},
+  pages     = {10351--10375}, year = {2022},
   eprint    = {2010.01243}, archivePrefix = {arXiv}
 }
 
@@ -211,9 +212,10 @@
   note    = {Source publication for the UCI Diabetes 130-US hospitals dataset}
 }
 
-% Reports XGBoost AUROC 0.64 (0.64, 0.65), the best of the models it tests.
-% NOTE: the draft says "across eleven models"; the paper reports six
-% (RF, XGBoost, LSTM, AdaBoost, logistic regression, MLP). Worth re-checking.
+% Reports XGBoost AUROC 0.64 (0.64, 0.65), the highest AUROC of the eleven
+% models in its Table 3 (verified 2026-12-18 against the article; the earlier
+% note claiming six models was wrong). Note the article itself ranks RF first
+% on F1/accuracy; XGBoost is first on AUROC only.
 @article{liu2024comparison,
   author  = {Liu, Vincent B. and Sue, Laura Y. and Wu, Yingnian},
   title   = {Comparison of Machine Learning Models for Predicting 30-Day
@@ -225,7 +227,7 @@
 
 % Reports XGBoost AUC-ROC 0.667 on the same 101,766 encounters, 80/20 split.
 @article{emijohnson2025predicting,
-  author  = {Emi-Johnson, Oluwatosin G. and Nkrumah, Kwabena J.},
+  author  = {Emi-Johnson, Oluwabukola G. and Nkrumah, Kwame J.},
   title   = {Predicting 30-Day Hospital Readmission in Patients with Diabetes
              Using Machine Learning on Electronic Health Record Data},
   journal = {Cureus}, volume = {17}, number = {4}, pages = {e82437}, year = {2025},

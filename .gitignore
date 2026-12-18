@@ -32,5 +32,3 @@ baseline_full_scale_accuracy.py
 consent_churn_study.py
 mlp_amplification.py
 
-# LaTeX build artifacts inside paper/ (paper/ itself is already ignored)
-paper/tables/

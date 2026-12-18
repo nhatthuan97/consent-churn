@@ -1,0 +1,12 @@
+\begin{tabular}{lrr}
+\toprule
+Condition & LogReg client & MLP client \\
+\midrule
+Transient (rejoin), 70\% churn & $-0.001$ (0.003) & $-0.003$ (0.004) \\
+Permanent, random, 70\% & $-0.004$ (0.004) & $-0.005$ (0.004) \\
+Permanent, biased, 70\% & $-0.011$ (0.011) & $-0.011$ (0.009) \\
+Whole-silo exit, positive-light ($\alpha{=}0.1$) & $-0.001$ (0.010) & $-0.002$ (0.015) \\
+Whole-silo exit, positive-heavy ($\alpha{=}0.1$) & $-0.032$ (0.027) & $-0.029$ (0.027) \\
+\emph{Count-matched random control} ($\alpha{=}0.1$) & $-0.010$ (0.019) & $-0.012$ (0.022) \\
+\bottomrule
+\end{tabular}

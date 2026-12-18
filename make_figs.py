@@ -1,11 +1,13 @@
-"""Figures for the proposal-defense deck.
+"""Figures for the paper and the ProjectThesis documents (one copy, read by all).
 
-All figures are regenerated from the executed result files, so the deck never
+All figures are regenerated from the executed result files, so no document
 carries hand-typed numbers:
-    results/best_single_baseline_results.json
-    results/mlp_amplification_results.json
-The five-method federated table is transcribed from the executed notebook
-(baseline_and_federated_methods.ipynb, cell 12) since it is not written to JSON.
+    results/best_single_baseline_results.json   centralized ranking
+    results/mlp_amplification_results.json      the churn grid
+    results/federated_methods_results.json      aggregators, reference anchors
+                                                (ceilings, local floor) and the
+                                                seed-0 partition composition
+The only literals left are the published band (from references.bib) and styling.
 
 Outputs (figures/):
     ceiling.png            model ceilings vs the published SOTA band + FL floor
@@ -36,6 +38,11 @@ FIG.mkdir(parents=True, exist_ok=True)
 
 base = json.loads((RESULTS / "best_single_baseline_results.json").read_text())
 res = json.loads((RESULTS / "mlp_amplification_results.json").read_text())
+fmres = json.loads((RESULTS / "federated_methods_results.json").read_text())
+ANCH = fmres["anchors"]
+# Published best AUROC on this cohort (references.bib): Liu 2024 0.64 ...
+# Salim & Ibrahim 2026 0.688 calibrated.
+PUB_LO, PUB_HI = 0.64, 0.688
 NSEED = len(res["config"]["seeds"])   # label from the data, never hard-coded
 s = res["summary"]
 
@@ -59,10 +66,12 @@ def save(fig, name):
 rank = base["ranking"]
 fig, ax = plt.subplots(figsize=(8.4, 4.0))
 rows = [(r["model"], r["AUROC"], GRAY) for r in rank]
-rows.append(("Local-only floor (no federation, $\\alpha$=0.5)", 0.6157, CORAL))
+_floor = ANCH["local_floor_a0_5"]
+rows.append(("Local-only floor (no federation, $\\alpha$=0.5)", sum(_floor) / len(_floor), CORAL))
 rows = rows[::-1]
-ax.axvspan(0.667, 0.700, color=BAND, zorder=0)
-ax.text(0.6835, len(rows) - 0.35, "published SOTA band (0.667–0.70)",
+ax.axvspan(PUB_LO, PUB_HI, color=BAND, zorder=0)
+ax.text((PUB_LO + PUB_HI) / 2, len(rows) - 0.35,
+        f"published best results ({PUB_LO:.2f}–{PUB_HI:.3f})",
         ha="center", va="center", fontsize=10, color=GRAY)
 for i, (name, v, col) in enumerate(rows):
     face = CORAL if "LogReg" in name else col
@@ -104,22 +113,29 @@ for m in METHODS:
                     textcoords="offset points", va="center", fontsize=12,
                     color=CORAL, fontweight="bold")
 # the four indistinguishable methods are labelled as a cluster, not individually
-ax.annotate(f"{_lrceil:.4f}–{max(FL['0.1'].values()):.4f}", (x[-1], 0.6664), xytext=(12, 7),
+_four = [FL["0.1"][m] for m in METHODS if m != "scaffold"]
+ax.annotate(f"{min(_four):.4f}–{max(_four):.4f}", (x[-1], sum(_four) / 4), xytext=(12, 7),
             textcoords="offset points", va="center", fontsize=10.5, color=GRAY)
+_sc = [FL[a]["scaffold"] for a in alphas]
+_ax = 1.93                                  # point on SCAFFOLD's final segment
 ax.annotate("SCAFFOLD collapses:\ncontrol variates fail over\nfew, small, extreme silos",
-            (1.93, 0.6280), xytext=(-34, 30), textcoords="offset points", ha="right",
+            (_ax, _sc[1] + (_ax - 1) * (_sc[2] - _sc[1])), xytext=(-150, 25),
+            textcoords="offset points", ha="right",
             fontsize=10.5, fontweight="bold", color=CORAL,
             arrowprops=dict(arrowstyle="->", color=CORAL, lw=1.6))
 ax.set_xticks(x, xlab)
 ax.set_xlim(-0.14, 2.62)
-ax.set_ylim(0.618, 0.6735)
+_all = [v for a in alphas for v in FL[a].values()]
+ax.set_ylim(min(_all) - 0.0065, max(max(_all), _lrceil) + 0.0035)
 ax.set_ylabel("AUROC")
-ax.set_title("Aggregation choice barely matters — until heterogeneity is pathological",
+ax.set_title("Aggregation choice barely matters — until heterogeneity is pathological"
+             "  (reference partition, seed 0)",
              fontsize=11.5, color=INK, loc="left", pad=12)
 from matplotlib.lines import Line2D
 ax.legend([Line2D([], [], color=GRAY, lw=2, marker="o", alpha=0.6),
            Line2D([], [], color=CORAL, lw=3, marker="o"), ceil_line],
-          ["FedAvg / FedProx / FedAvgM / FedAdam — indistinguishable",
+          [f"FedAvg / FedProx / FedAvgM / FedAdam — within "
+           f"{max(max(FL[a][m] for m in METHODS[:4]) - min(FL[a][m] for m in METHODS[:4]) for a in alphas):.3f} AUROC",
            "SCAFFOLD", f"centralized averageable ceiling ({_lrceil:.4f})"],
           frameon=False, loc="lower left", fontsize=10.5,
           bbox_to_anchor=(-0.01, -0.02))
@@ -128,11 +144,8 @@ save(fig, "fl_methods.png")
 
 # ---------------------------------------------------------- silo composition -
 # Why "who leaves" is even possible: the Dirichlet split concentrates positives.
-PART = {                            # alpha -> [(n, pos_frac), ...]
-    "10.0": [(34280, 0.092), (23034, 0.126), (24098, 0.125)],
-    "0.5":  [(20379, 0.254), (44590, 0.088), (16443, 0.000)],
-    "0.1":  [(529, 0.023), (76610, 0.073), (4273, 0.821)],
-}
+PART = {a: [(s["n"], s["pos"] / s["n"]) for s in silos]   # alpha -> [(n, pos_frac)]
+        for a, silos in fmres["composition"].items()}
 fig, axes = plt.subplots(1, 3, figsize=(9.6, 3.5), sharey=True)
 for ax, a, lab in zip(axes, alphas, xlab):
     ns = [p[0] for p in PART[a]]
@@ -149,8 +162,9 @@ for ax, a, lab in zip(axes, alphas, xlab):
     ax.tick_params(axis="x", length=0, pad=6)
     ax.set_ylim(0, 1.02)
 axes[0].set_ylabel("positive rate in silo")
-axes[2].annotate("only 4,273 patients,\nbut 82% positive —\nmost of the signal\nsits in one silo",
-                 xy=(1.66, 0.78), xytext=(0.62, 0.52), textcoords="data",
+_di = max(range(3), key=lambda i: PART["0.1"][i][1]); _dn, _dp = PART["0.1"][_di]
+axes[2].annotate(f"only {_dn:,} patients,\nbut {_dp*100:.0f}% positive —\nmost of the signal\nsits in one silo",
+                 xy=(_di - 0.34, _dp - 0.04), xytext=(0.62, 0.52), textcoords="data",
                  ha="center", va="center", fontsize=9.5, fontweight="bold",
                  color=CORAL,
                  arrowprops=dict(arrowstyle="->", color=CORAL, lw=1.5,
@@ -269,7 +283,8 @@ ax.spines["left"].set_visible(False)
 handles = [plt.Rectangle((0, 0), 1, 1, color=GRAY),
            plt.Rectangle((0, 0), 1, 1, color=CORAL)]
 ax.legend(handles, [f"LogReg client ({_lrceil:.3f} centralized)",
-                    "MLP client, 64 hidden units (0.670 centralized)"],
+                    f"MLP client, {res['config']['models']['mlp']['hidden']} hidden units "
+                    f"({ANCH['central_mlp']:.3f} centralized)"],
           frameon=False, loc="upper left", fontsize=10,
           bbox_to_anchor=(-0.015, 1.03))
 save(fig, "mlp_deltas.png")
