@@ -44,6 +44,8 @@ def num(x, places=3, sign=False):
 
 def pval(p):
     """p-value for prose: 4 decimals when >= 1e-3, else a x10^k form."""
+    if p != p:                       # nan (a 1-seed smoke run)
+        return "\\text{--}"
     if p >= 1e-3:
         return f"{p:.4f}"
     m, e = f"{p:.1e}".split("e")
@@ -312,6 +314,97 @@ _bad_i = floor.index(min(floor)); _bad = comp["0.5"][_bad_i]
 # tree ceiling on the same 80/20 holdout as every federated anchor
 tree_holdout = max(anc["holdout_trees"].values())
 
+# --------------------------------------------------------------------------- #
+# Tables 8-9 + macros: the mechanism study (class-matched control; covariate
+# silos). Optional: skipped if mechanism_study.py has not been run yet.
+# --------------------------------------------------------------------------- #
+MECH = RESULTS / "mechanism_study_results.json"
+mech_macros = {}
+if MECH.exists():
+    M = json.loads(MECH.read_text()); MS, MC = M["summary"], M["composition"]
+    PNAME = {"dirichlet_0.5": "Dirichlet, $\\alpha{=}0.5$",
+             "dirichlet_0.1": "Dirichlet, $\\alpha{=}0.1$",
+             "covariate_admission_source_id": "Admission source"}
+
+    def pci(v):
+        return f"${v['paired_diff']:+.3f}$ $[{v['ci95'][0]:+.3f}, {v['ci95'][1]:+.3f}]$ & ${pval(v['p_ttest'])}$"
+
+    rows = []
+    for pk in ("dirichlet_0.5", "dirichlet_0.1", "covariate_admission_source_id"):
+        for model, mlab in (("logreg", "LogReg"), ("mlp", "MLP")):
+            s = MS[f"{pk}__{model}"]; P = s["paired"]
+            rows.append(f"{PNAME[pk]} & {mlab} & ${num(s['exit_heavy'][0])}$ & ${num(s['count_matched'][0])}$ & "
+                        f"${num(s['class_matched'][0])}$ & {pci(P['exit_vs_class'])} & {pci(P['class_vs_count'])} \\\\")
+        rows.append("\\addlinespace")
+    write("mechanism.tex", f"""\\begin{{tabular}}{{@{{}}llrrrrrrr@{{}}}}
+\\toprule
+ & & \\multicolumn{{3}}{{c}}{{$\\Delta$AUROC}} & \\multicolumn{{2}}{{c}}{{Exit $-$ class-matched}} & \\multicolumn{{2}}{{c}}{{Class- $-$ count-matched}} \\\\
+\\cmidrule(lr){{3-5}} \\cmidrule(lr){{6-7}} \\cmidrule(l){{8-9}}
+Silos & Client & Exit & Count-m. & Class-m. & diff.\\ [95\\% CI] & $p$ & diff.\\ [95\\% CI] & $p$ \\\\
+\\midrule
+{chr(10).join(rows[:-1])}
+\\bottomrule
+\\end{{tabular}}
+""")
+
+    cov_lr, cov_mlp = MS["covariate_admission_source_id__logreg"], MS["covariate_admission_source_id__mlp"]
+    COV_CONDS = [("Transient (rejoin), 70\\% churn", "transient"),
+                 ("Permanent, random, 70\\%", "permanent"),
+                 ("Permanent, biased, 70\\%", "biased"),
+                 ("Whole-silo exit, positive-light", "exit_light"),
+                 ("Whole-silo exit, positive-heavy", "exit_heavy"),
+                 ("\\emph{Count-matched random control}", "count_matched"),
+                 ("\\emph{Class-matched random control}", "class_matched")]
+    write("covregimes.tex", f"""\\begin{{tabular}}{{lrr}}
+\\toprule
+Condition & LogReg client & MLP client \\\\
+\\midrule
+{chr(10).join(f"{lab} & {f(cov_lr[k])} & {f(cov_mlp[k])} \\\\" for lab, k in COV_CONDS)}
+\\bottomrule
+\\end{{tabular}}
+""")
+
+    cc = MC["covariate_admission_source_id"]
+    heavy_c = max(cc, key=lambda s: s["pos"]); light_c = min(cc, key=lambda s: s["pos"])
+    ntr_c = sum(s["n"] for s in cc)
+    d01, cv = MS["dirichlet_0.1__logreg"], cov_lr
+    mech_macros = {
+        "mechseed":        str(len(M["config"]["seeds"])),
+        "mechruns":        f"{len(M['runs']):,}".replace(",", "{,}"),
+        # Dirichlet alpha=0.1, logreg: does the class-matched control explain the exit?
+        "classmatched":    num(d01["class_matched"][0]),
+        "exitclassdiff":   num(d01["paired"]["exit_vs_class"]["paired_diff"]),
+        "exitclasslo":     num(d01["paired"]["exit_vs_class"]["ci95"][0]),
+        "exitclasshi":     num(d01["paired"]["exit_vs_class"]["ci95"][1]),
+        "pexitclass":      pval(d01["paired"]["exit_vs_class"]["p_ttest"]),
+        "classcountdiff":  num(d01["paired"]["class_vs_count"]["paired_diff"]),
+        "pclasscount":     pval(d01["paired"]["class_vs_count"]["p_ttest"]),
+        # covariate silos (admission source), logreg
+        "covheavyname":    heavy_c["name"].replace("&", "\\&"),
+        "covlightname":    light_c["name"].replace("&", "\\&"),
+        "covheavyn":       f"{heavy_c['n']:,}".replace(",", "{,}"),
+        "covheavypct":     f"{heavy_c['n'] / ntr_c * 100:.0f}",
+        "covheavypos":     f"{heavy_c['pos'] / heavy_c['n'] * 100:.1f}",
+        "covlightn":       f"{light_c['n']:,}".replace(",", "{,}"),
+        "covlightpos":     f"{light_c['pos'] / light_c['n'] * 100:.1f}",
+        "covbaseline":     f"{cv['baseline_auroc']:.3f}",
+        "covexit":         num(cv["exit_heavy"][0]),
+        "covexitlight":    num(cv["exit_light"][0]),
+        "covcount":        num(cv["count_matched"][0]),
+        "covclass":        num(cv["class_matched"][0]),
+        "covtransient":    num(cv["transient"][0]),
+        "covpermanent":    num(cv["permanent"][0]),
+        "covbiased":       num(cv["biased"][0]),
+        "covexitcountdiff": num(cv["paired"]["exit_vs_count"]["paired_diff"]),
+        "pcovexitcount":   pval(cv["paired"]["exit_vs_count"]["p_ttest"]),
+        "covexitclassdiff": num(cv["paired"]["exit_vs_class"]["paired_diff"]),
+        "covexitclasslo":  num(cv["paired"]["exit_vs_class"]["ci95"][0]),
+        "covexitclasshi":  num(cv["paired"]["exit_vs_class"]["ci95"][1]),
+        "pcovexitclass":   pval(cv["paired"]["exit_vs_class"]["p_ttest"]),
+        "covexitclassdir": str(cv["paired"]["exit_vs_class"]["n_correct_direction"]),
+        "covbiasedratio":  f"{abs(cv['biased'][0]) / max(abs(cv['permanent'][0]), 1e-9):.1f}",
+    }
+
 pt = PT["logreg_a0.1"]
 macros = {
     # grid
@@ -409,7 +502,8 @@ macros = {
 # \ensuremath works both in running text and inside $...$, so minus signs are
 # always real minus signs (a $...$ wrapper silently turns into a hyphen when the
 # macro is used inside math). Purely textual macros pass through unchanged.
-TEXTUAL = {"bestmodel"}
+macros.update(mech_macros)
+TEXTUAL = {"bestmodel", "covheavyname", "covlightname"}
 write("macros.tex",
       "% Generated by make_tables.py -- do not edit.\n" +
       "\n".join(f"\\newcommand{{\\{k}}}{{{v}}}" if k in TEXTUAL

@@ -16,6 +16,9 @@ conflates), plus a matched-random control for the key "who vs how many" test:
   matched_random -- remove the SAME NUMBER of patients as a whole-silo exit, but
                  drawn uniformly across all silos. The control that isolates
                  "who leaves" (identity/distribution) from "how many leave" (count).
+  class_matched -- remove the same number of POSITIVES and NEGATIVES as the exit,
+                 drawn uniformly across all silos. Separates the class balance a
+                 silo carries from the rest of what makes it a coherent slice.
 """
 from __future__ import annotations
 import sys
@@ -110,6 +113,39 @@ def matched_random_schedule(silos, n_remove, depart_round=0, seed=0):
     pool = [(i, j) for i, s in enumerate(silos) for j in range(len(s))]
     n_remove = min(n_remove, len(pool))
     chosen = rng.choice(len(pool), size=n_remove, replace=False)
+    rm = {i: [] for i in range(len(silos))}
+    for k in chosen:
+        i, j = pool[k]; rm[i].append(j)
+
+    def sched(r):
+        if r < depart_round:
+            return silos
+        out = []
+        for i, s in enumerate(silos):
+            mask = np.ones(len(s), bool)
+            if rm[i]:
+                mask[rm[i]] = False
+            out.append(s[mask])
+        return out
+    return sched
+
+
+def class_matched_schedule(silos, y, n_pos, n_neg, depart_round=0, seed=0):
+    """Remove exactly `n_pos` positives and `n_neg` negatives, each drawn
+    uniformly across ALL silos, from `depart_round` on.
+
+    The second control for a whole-silo departure. The count-matched control
+    holds headcount equal; this one holds the CLASS COMPOSITION of the removed
+    group equal as well. If a silo exit costs no more than this control, its
+    damage is carried by the class balance it removes; any excess is the cost
+    of losing a coherent slice beyond its label counts."""
+    rng = np.random.default_rng(seed * 15485863 + 7)
+    pool = [(i, j) for i, s in enumerate(silos) for j in range(len(s))]
+    is_pos = np.array([y[silos[i][j]] == 1 for i, j in pool])
+    pos_idx = np.where(is_pos)[0]; neg_idx = np.where(~is_pos)[0]
+    chosen = np.concatenate([
+        rng.choice(pos_idx, size=min(n_pos, len(pos_idx)), replace=False),
+        rng.choice(neg_idx, size=min(n_neg, len(neg_idx)), replace=False)])
     rm = {i: [] for i in range(len(silos))}
     for k in chosen:
         i, j = pool[k]; rm[i].append(j)

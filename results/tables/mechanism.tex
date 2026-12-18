@@ -1,0 +1,16 @@
+\begin{tabular}{@{}llrrrrrrr@{}}
+\toprule
+ & & \multicolumn{3}{c}{$\Delta$AUROC} & \multicolumn{2}{c}{Exit $-$ class-matched} & \multicolumn{2}{c}{Class- $-$ count-matched} \\
+\cmidrule(lr){3-5} \cmidrule(lr){6-7} \cmidrule(l){8-9}
+Silos & Client & Exit & Count-m. & Class-m. & diff.\ [95\% CI] & $p$ & diff.\ [95\% CI] & $p$ \\
+\midrule
+Dirichlet, $\alpha{=}0.5$ & LogReg & $-0.014$ & $-0.006$ & $-0.021$ & $+0.007$ $[+0.000, +0.014]$ & $0.0437$ & $-0.015$ $[-0.022, -0.008]$ & $1.4\times10^{-4}$ \\
+Dirichlet, $\alpha{=}0.5$ & MLP & $-0.014$ & $-0.007$ & $-0.020$ & $+0.006$ $[-0.001, +0.012]$ & $0.0709$ & $-0.013$ $[-0.020, -0.007]$ & $1.7\times10^{-4}$ \\
+\addlinespace
+Dirichlet, $\alpha{=}0.1$ & LogReg & $-0.053$ & $-0.015$ & $-0.075$ & $+0.022$ $[+0.010, +0.034]$ & $7.0\times10^{-4}$ & $-0.060$ $[-0.080, -0.041]$ & $6.5\times10^{-7}$ \\
+Dirichlet, $\alpha{=}0.1$ & MLP & $-0.048$ & $-0.017$ & $-0.064$ & $+0.016$ $[+0.005, +0.027]$ & $0.0060$ & $-0.047$ $[-0.062, -0.032]$ & $3.8\times10^{-7}$ \\
+\addlinespace
+Admission source & LogReg & $-0.011$ & $-0.006$ & $-0.006$ & $-0.005$ $[-0.006, -0.005]$ & $7.5\times10^{-19}$ & $-0.001$ $[-0.001, +0.000]$ & $0.1677$ \\
+Admission source & MLP & $-0.014$ & $-0.010$ & $-0.010$ & $-0.003$ $[-0.004, -0.002]$ & $1.2\times10^{-6}$ & $-0.001$ $[-0.001, +0.000]$ & $0.0691$ \\
+\bottomrule
+\end{tabular}

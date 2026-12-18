@@ -41,24 +41,59 @@ def results_path(name: str) -> Path:
     return RESULTS_DIR / name
 
 
+# The institutional covariate used for the non-label silo partition. Admission
+# source separates encounters the way hospitals differ in practice: an
+# emergency-driven population, a referral-driven one, and transfers/other.
+# Codes follow the UCI data dictionary (7 = emergency room, 1 = physician
+# referral); the remainder is everything else (clinic/HMO referral, transfers,
+# unknown). The split is fixed by the data, not drawn per seed.
+COVARIATE_COLUMN = "admission_source_id"
+COVARIATE_SILOS = [("Emergency room", {"7"}),
+                   ("Physician referral", {"1"}),
+                   ("Transfer / other", None)]          # None = all remaining levels
+
+
 def load_split_standardize(test_size=0.2, seed=0):
     """Load the cohort, split it stratified, standardise the numeric columns.
 
-    Returns dict(Xtr, ytr, Xte, yte, nf). Numeric columns are scaled with the
-    TRAIN mean/sd only, so no test statistics leak into training.
+    Returns dict(Xtr, ytr, Xte, yte, nf, cov_tr, cov_te). Numeric columns are
+    scaled with the TRAIN mean/sd only, so no test statistics leak into
+    training. cov_* is the raw COVARIATE_COLUMN aligned with the split; it is
+    carried along for partition_by_covariate() and does not enter X.
     """
     from sklearn.model_selection import train_test_split
-    from best_single_baseline import load_xy, NUMERIC
+    from best_single_baseline import load_xy, load_raw_column, NUMERIC
 
     X, y, feat = load_xy()
+    cov = load_raw_column(COVARIATE_COLUMN)
     num_idx = [i for i, n in enumerate(feat) if n in NUMERIC]
-    Xtr, Xte, ytr, yte = train_test_split(X, y, test_size=test_size, stratify=y,
-                                          random_state=seed)
+    # Extra arrays do not change the split: the indices depend only on n, y,
+    # test_size and random_state, so Xtr/ytr are the same as before cov was
+    # carried along (verified byte-identical).
+    Xtr, Xte, ytr, yte, ctr, cte = train_test_split(
+        X, y, cov, test_size=test_size, stratify=y, random_state=seed)
     mu = Xtr[:, num_idx].mean(0); sd = Xtr[:, num_idx].std(0) + 1e-8
     Xtr = Xtr.copy(); Xte = Xte.copy()
     Xtr[:, num_idx] = (Xtr[:, num_idx] - mu) / sd
     Xte[:, num_idx] = (Xte[:, num_idx] - mu) / sd
-    return dict(Xtr=Xtr, ytr=ytr, Xte=Xte, yte=yte, nf=X.shape[1])
+    return dict(Xtr=Xtr, ytr=ytr, Xte=Xte, yte=yte, nf=X.shape[1],
+                cov_tr=ctr, cov_te=cte)
+
+
+def partition_by_covariate(cov, groups=COVARIATE_SILOS):
+    """Silos defined by a real covariate rather than by the label.
+
+    `groups` is a list of (name, set-of-levels); a None level set takes every
+    row not claimed by an earlier group. Silos then differ in case mix the way
+    institutions do, and in label balance only as a consequence -- the
+    external-validity check on the label-only Dirichlet partition.
+    """
+    cov = np.asarray(cov).astype(str)
+    taken = np.zeros(len(cov), bool); silos = []
+    for _, levels in groups:
+        m = ~taken if levels is None else (np.isin(cov, list(levels)) & ~taken)
+        silos.append(np.sort(np.where(m)[0])); taken |= m
+    return silos
 
 
 def partition(y, k, alpha, seed=0):

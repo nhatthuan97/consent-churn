@@ -87,25 +87,39 @@ why the paired test matters. Restricting to seeds where the exiting silo holds
 at most half the training data leaves the conclusion intact (n=21, paired
 difference −0.041, p = 2.3 × 10⁻⁴).
 
-**What "who" means here.** Silos are formed by a Dirichlet partition over the
-*label*, so they differ in size and class balance, not in the feature
-distribution within a class. The positive-heavy silo carries on average 87% of
-all training positives; the count-matched control removes positives only at the
-global rate. The isolation test therefore shows that the composition of the
-departing group, not its size, drives the cost — and that composition is
-chiefly its class balance. A control matched on positive count as well as
-headcount, and naturally siloed data, are the next tests of the mechanism. Two
-further scope notes: records are encounters (the UCI release has no patient
-identifier), and every silo exit is modelled at round 0, i.e. the silo never
-contributes.
+**What "who" means.** Two follow-up controls (`mechanism_study.py`, 1,080
+runs, 30 seeds, both clients) separate class balance from institutional case
+mix:
+
+| Silos | Exit (heavy) | Count-matched | Class-matched | Exit − class-matched |
+|---|---|---|---|---|
+| Dirichlet α=0.1 (label-only) | −0.053 | −0.015 | **−0.075** | +0.022 (p = 7×10⁻⁴) |
+| Admission source (case mix) | −0.011 | −0.006 | −0.006 | **−0.005** (30/30 seeds) |
+
+- On *label-only* silos, removing the exit's own number of positives and
+  negatives at random costs **more** than the exit itself: class balance is the
+  whole cost, and a label partition cannot say anything about institutions.
+- On silos formed from a real covariate (emergency room / physician referral /
+  transfer-other), the two controls coincide — class balance explains nothing —
+  yet the emergency-room silo's exit still costs about **twice** either control.
+  That is the evidence that a coherent institutional slice carries utility
+  beyond its label counts. The premium is small in absolute terms (0.005
+  AUROC), and the partition is fixed, so its seeds vary training and schedule
+  randomness only.
+- The regime ordering (transient ≈ random-permanent ≪ biased; heavy exit ≫
+  light exit) holds on both partitions.
+
+Scope notes: records are encounters (the UCI release has no patient
+identifier), every silo exit is modelled at round 0, and replication on
+naturally siloed data (eICU) remains the open external-validity check.
 
 ## Layout
 
 ```
 code/
   data/                          # raw data (auto-downloaded on first run)
-  experiment_setup.py            # SHARED: split/standardise, the Dirichlet silo
-                                 #   partition, and where results/ lives.
+  experiment_setup.py            # SHARED: split/standardise, the Dirichlet and
+                                 #   admission-source silo partitions, where results/ lives.
   01_baseline_fullscale/
     best_single_baseline.py      # preprocessing + multi-model centralized benchmark
     federated_methods.py         # 5 FL aggregators; logreg + MLP flat-vector clients
@@ -115,6 +129,7 @@ code/
     churn.py                     # consent-churn schedules (3 regimes + control) + runner
     consent_churn_study.ipynb    # original 5-seed study (superseded, kept as executed)
     mlp_amplification_study.py   # runner: full 30-seed grid, logreg AND MLP, paired tests
+    mechanism_study.py           # runner: class-matched control + admission-source silos
     mlp_amplification.ipynb      # executed: results of the 30-seed grid
 make_figs.py                     # rebuilds results/figures/ from the JSON
 make_tables.py                   # rebuilds results/tables/ (LaTeX tables + macros.tex)
@@ -123,6 +138,7 @@ results/                         # EVERYTHING GENERATED, in one place
   federated_methods_results.json      # 5 aggregators, reference anchors
                                       #   (ceilings, local floor), seed-0 silos
   mlp_amplification_results.json      # all 1,200 per-run metrics
+  mechanism_study_results.json        # all 1,080 per-run metrics of the mechanism study
   figures/                       # result figures used in the paper
   tables/                        # every number the paper and thesis quote
 ```
@@ -166,6 +182,7 @@ From `code/02_consent_churn/`:
 ```bash
 ~/venvs/ds/bin/python churn.py                     # quick churn demo
 ~/venvs/ds/bin/python mlp_amplification_study.py   # full 1,200-run grid
+~/venvs/ds/bin/python mechanism_study.py           # class-matched control + covariate silos, 1,080 runs
 ```
 
 ### Cost to reproduce
@@ -177,6 +194,7 @@ Measured on 16 cores (the grid uses 10 workers):
 |---|---|
 | `best_single_baseline.py` | ~30 s |
 | `mlp_amplification_study.py` (all 1,200 runs) | **~9 min** |
+| `mechanism_study.py` (all 1,080 runs) | ~8 min |
 | `federated_methods.py` | ~20 s |
 | `churn.py` | ~10 s |
 

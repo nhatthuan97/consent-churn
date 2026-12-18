@@ -111,6 +111,13 @@ def load_xy():
     return X.to_numpy(np.float32), y, list(X.columns)
 
 
+def load_raw_column(col: str) -> np.ndarray:
+    """One raw column of the cohort as strings, in the same row order load_xy()
+    uses (neither drops or reorders rows), so it aligns with X and y. Used to
+    form silos from a real institutional covariate instead of the label."""
+    return pd.read_csv(_ensure_data(), low_memory=False, usecols=[col])[col].astype(str).to_numpy()
+
+
 # --------------------------------------------------------------------------- #
 # Model zoo (each with its own imbalance handling)
 # --------------------------------------------------------------------------- #
